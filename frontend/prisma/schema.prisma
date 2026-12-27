@@ -16,6 +16,9 @@ model User {
   // enforces presence at runtime.
   passwordHash      String?
   emailVerifiedAt   DateTime?
+  // INO: phone in international format (+221...). Optional until phone signup ships.
+  phone             String?   @unique
+  phoneVerifiedAt   DateTime?
   tokenVersion      Int       @default(0)
   withdrawalPinHash String? // bcrypt hash of withdrawal PIN; null = no PIN set
   // Optional display name — populated from OAuth profile on first sign-in.
@@ -42,6 +45,11 @@ model User {
   withdrawals       Withdrawal[]
   oauthAccounts     OAuthAccount[]
   adminActions      AdminAction[]
+
+  // INO
+  riderProfile  RiderProfile?
+  ridesAsClient Ride[]        @relation("RideClient")
+  rideReports   RideReport[]
 
   // Multi-tenancy is opt-in per project: by default no resource is org-scoped.
   // Apps that need it (marketplace, B2B SaaS, classifieds) wire owner relations
@@ -331,4 +339,152 @@ model Withdrawal {
   @@index([userId, requestedAt])
   @@index([status, requestedAt])
   @@index([provider, providerPayoutId])
+}
+
+// ───────────────────────────────────────────────────────────────────────
+// INO — moto parcel delivery. All money fields are integer FCFA.
+// ───────────────────────────────────────────────────────────────────────
+
+model RiderProfile {
+  id          String   @id @default(cuid())
+  userId      String   @unique
+  user        User     @relation(fields: [userId], references: [id], onDelete: Restrict)
+  plateNumber String
+  // Documents (URLs). Identity photo is the only optional one; the three
+  // others are required before an admin can approve the rider.
+  licenseUrl       String?
+  platePhotoUrl    String?
+  insuranceUrl     String?
+  identityPhotoUrl String?
+  status           String   @default("PENDING") // PENDING | APPROVED | REJECTED
+  isAvailable      Boolean  @default(false)
+  lastLat          Float?
+  lastLng          Float?
+  lastSeenAt       DateTime?
+  // Commission owed to INO. Every change also writes a RiderLedgerEntry.
+  debtAmount        Int       @default(0)
+  subscriptionUntil DateTime?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  rides    Ride[]
+  offers   RideOffer[]
+  ledger   RiderLedgerEntry[]
+  payments RiderPayment[]
+
+  @@index([status, isAvailable])
+}
+
+model Ride {
+  id        String        @id @default(cuid())
+  clientId  String
+  client    User          @relation("RideClient", fields: [clientId], references: [id], onDelete: Restrict)
+  riderId   String?
+  rider     RiderProfile? @relation(fields: [riderId], references: [id], onDelete: Restrict)
+  direction String // SEND | RECEIVE
+
+  pickupAddress  String
+  pickupLat      Float
+  pickupLng      Float
+  dropoffAddress String
+  dropoffLat     Float
+  dropoffLng     Float
+  contactPhone   String // the other party
+  parcelType     String
+
+  distanceMeters  Int
+  durationSeconds Int // estimate shown to the client
+  price           Int
+  paymentMethod   String @default("CASH") // CASH | APP
+  commission      Int? // set on delivery
+  // True when the rider was subscribed at the moment of acceptance.
+  commissionFree  Boolean @default(false)
+
+  status      String    @default("SEARCHING") // SEARCHING | ACCEPTED | PICKED_UP | DELIVERED | CANCELLED
+  createdAt   DateTime  @default(now())
+  acceptedAt  DateTime?
+  pickedUpAt  DateTime?
+  deliveredAt DateTime?
+  cancelledAt DateTime?
+
+  offers  RideOffer[]
+  reports RideReport[]
+
+  @@index([clientId, createdAt])
+  @@index([riderId, createdAt])
+  @@index([status, createdAt])
+}
+
+model RideOffer {
+  id        String       @id @default(cuid())
+  rideId    String
+  ride      Ride         @relation(fields: [rideId], references: [id], onDelete: Cascade)
+  riderId   String
+  rider     RiderProfile @relation(fields: [riderId], references: [id], onDelete: Cascade)
+  status    String       @default("PENDING") // PENDING | ACCEPTED | REFUSED | EXPIRED
+  expiresAt DateTime
+  createdAt DateTime     @default(now())
+
+  @@unique([rideId, riderId])
+  @@index([status, expiresAt])
+}
+
+model RideReport {
+  id         String    @id @default(cuid())
+  rideId     String
+  ride       Ride      @relation(fields: [rideId], references: [id], onDelete: Cascade)
+  authorId   String
+  author     User      @relation(fields: [authorId], references: [id], onDelete: Restrict)
+  message    String
+  status     String    @default("OPEN") // OPEN | RESOLVED
+  resolution String?
+  createdAt  DateTime  @default(now())
+  resolvedAt DateTime?
+
+  @@index([status, createdAt])
+}
+
+// Append-only history of a rider's debt. Positive = the rider owes more.
+model RiderLedgerEntry {
+  id        String       @id @default(cuid())
+  riderId   String
+  rider     RiderProfile @relation(fields: [riderId], references: [id], onDelete: Restrict)
+  rideId    String?
+  type      String // COMMISSION | SETTLEMENT | OFFSET
+  amount    Int
+  createdAt DateTime     @default(now())
+
+  // At most one entry of each type per ride: a replay cannot charge twice.
+  @@unique([rideId, type])
+  @@index([riderId, createdAt])
+}
+
+// Wave / Orange Money transfer declared by a rider, validated by an admin.
+model RiderPayment {
+  id        String       @id @default(cuid())
+  riderId   String
+  rider     RiderProfile @relation(fields: [riderId], references: [id], onDelete: Restrict)
+  purpose   String // DEBT | SUBSCRIPTION
+  method    String // WAVE | ORANGE_MONEY
+  amount    Int
+  reference String // transaction id shown by the operator
+  status    String       @default("PENDING") // PENDING | APPROVED | REJECTED
+  createdAt DateTime     @default(now())
+  decidedAt DateTime?
+
+  // One operator transaction can only be declared once.
+  @@unique([method, reference])
+  @@index([status, createdAt])
+}
+
+// Single row (id = "default") so the admin can change prices without a deploy.
+model InoSettings {
+  id                  String   @id @default("default")
+  pricePerKm          Int      @default(110)
+  minimumPrice        Int      @default(500)
+  commissionPercent   Int      @default(12)
+  subscriptionPrice   Int      @default(1000)
+  maxDebt             Int      @default(5000)
+  offerTimeoutSeconds Int      @default(90)
+  updatedAt           DateTime @updatedAt
 }
