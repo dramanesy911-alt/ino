@@ -28,6 +28,7 @@ import type { OrgRole } from './require-org-role';
 import { ORG_ROLE_RANK } from './require-org-role';
 
 export interface AuthContext {
+  /** `email` is an empty string for phone-only accounts. */
   user: { sub: string; email: string };
 }
 
@@ -73,7 +74,7 @@ export async function requireAuth(authHeader?: string | null): Promise<AuthConte
   if (user.tokenVersion !== payloadVersion) {
     return NextResponse.json({ error: 'Session expired' }, { status: 401 });
   }
-  return { user: { sub: user.id, email: user.email } };
+  return { user: { sub: user.id, email: user.email ?? '' } };
 }
 
 /**
@@ -100,7 +101,7 @@ export async function optionalAuth(authHeader?: string | null): Promise<AuthCont
     })
     .catch(() => null);
   if (!user || user.tokenVersion !== payloadVersion) return null;
-  return { user: { sub: user.id, email: user.email } };
+  return { user: { sub: user.id, email: user.email ?? '' } };
 }
 
 /**
@@ -130,8 +131,8 @@ export async function requireAdmin(
     );
   }
   return {
-    user: { sub: user.id, email: user.email },
-    admin: { id: user.id, email: user.email, role },
+    user: { sub: user.id, email: user.email ?? '' },
+    admin: { id: user.id, email: user.email ?? '', role },
   };
 }
 

@@ -101,7 +101,7 @@ export async function POST(req: NextRequest): Promise<Response> {
         await enqueueOutbox(tx, {
           kind: 'email.verification_code',
           payload: {
-            to: user.email,
+            to: user.email ?? email,
             code,
             expiresAt: expiresAt.toISOString(),
           },

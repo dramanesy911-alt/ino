@@ -131,7 +131,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
     // 8. Mint new cookies so this browser stays logged in (mirrors change-password).
     const access = await createAccessToken({
       sub: updated.id,
-      email: updated.email,
+      email: updated.email ?? '',
       tokenVersion: updated.tokenVersion,
     });
     const refresh = await createRefreshToken(updated.id, updated.tokenVersion);

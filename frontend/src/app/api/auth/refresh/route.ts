@@ -101,7 +101,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
     try {
       const accessToken = await createAccessToken({
         sub: user.id,
-        email: user.email,
+        email: user.email ?? '',
         tokenVersion: user.tokenVersion,
       });
       const refreshToken = await createRefreshToken(user.id, user.tokenVersion);

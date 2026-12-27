@@ -10,13 +10,14 @@ datasource db {
 
 model User {
   id                String    @id @default(cuid())
-  email             String    @unique
+  email             String?    @unique
   // Nullable: OAuth-only users (e.g. signed up with Google) never set a
   // password. Email/password signup still requires it; the auth route
   // enforces presence at runtime.
   passwordHash      String?
   emailVerifiedAt   DateTime?
-  // INO: phone in international format (+221...). Optional until phone signup ships.
+  // INO: phone in international format (+221...). An account has an email, a
+  // phone, or both.
   phone             String?   @unique
   phoneVerifiedAt   DateTime?
   tokenVersion      Int       @default(0)
@@ -487,4 +488,13 @@ model InoSettings {
   maxDebt             Int      @default(5000)
   offerTimeoutSeconds Int      @default(90)
   updatedAt           DateTime @updatedAt
+}
+
+/// INO: the pending SMS code for a phone number (one at a time).
+model PhoneCode {
+  phone     String   @id
+  codeHash  String
+  expiresAt DateTime
+  attempts  Int      @default(0)
+  createdAt DateTime @default(now())
 }

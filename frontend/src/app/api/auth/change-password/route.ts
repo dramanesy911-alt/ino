@@ -144,7 +144,7 @@ export async function PUT(req: NextRequest): Promise<NextResponse> {
     //    threshold-breach attempt (mirrors login).
     const ok = await verifyPassword(body.currentPassword, user.passwordHash);
     if (!ok) {
-      const r = await recordFailure(user.email);
+      const r = await recordFailure(user.email ?? '');
       if (r.locked) {
         log.warn('change-password lockout triggered', { userId: user.id });
         return jsonError('LOCKED_OUT', 423, ctx.requestId, 'Account temporarily locked.');
@@ -170,7 +170,7 @@ export async function PUT(req: NextRequest): Promise<NextResponse> {
     // who was at 4/5 failures on the old password and changes via a still-
     // authenticated session would otherwise get locked out by their first
     // typo on the new password.
-    await recordSuccess(updated.email);
+    await recordSuccess(updated.email ?? '');
 
     // 10. Pitfall 9: mint NEW tokens with the BUMPED tokenVersion and call
     //     setAuthCookies + setCsrfCookie so the current browser stays logged
@@ -178,7 +178,7 @@ export async function PUT(req: NextRequest): Promise<NextResponse> {
     //     the next requireAuth call.
     const access = await createAccessToken({
       sub: updated.id,
-      email: updated.email,
+      email: updated.email ?? '',
       tokenVersion: updated.tokenVersion,
     });
     const refresh = await createRefreshToken(updated.id, updated.tokenVersion);

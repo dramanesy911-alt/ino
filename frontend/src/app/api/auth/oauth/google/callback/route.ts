@@ -181,7 +181,7 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
     }
     const access = await createAccessToken({
       sub: u.id,
-      email: u.email,
+      email: u.email ?? '',
       tokenVersion: u.tokenVersion,
     });
     const refresh = await createRefreshToken(u.id, u.tokenVersion);
@@ -191,7 +191,7 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
     // D-03: welcome notification on first OAuth account creation.
     // NOTIF-05 invariant — go through createNotification (never prisma.notification.create directly).
     if (isNewUser) {
-      await createNotification(prisma, welcomeNotification(u.id, u.email));
+      await createNotification(prisma, welcomeNotification(u.id, u.email ?? ''));
     }
 
     // Consume next cookie (defense-in-depth re-validation against same-origin).

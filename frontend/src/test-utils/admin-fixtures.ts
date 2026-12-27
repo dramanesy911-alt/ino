@@ -33,7 +33,10 @@ interface UserOverrides {
   emailVerifiedAt?: Date | null;
 }
 
-function buildUser(overrides: UserOverrides = {}): User {
+// Fixtures always carry an email; only INO phone accounts have none.
+type EmailUser = User & { email: string };
+
+function buildUser(overrides: UserOverrides = {}): EmailUser {
   return {
     id: overrides.id ?? `user_${Math.random().toString(36).slice(2, 10)}`,
     email: overrides.email ?? `user-${Date.now()}@test.local`,
@@ -48,10 +51,12 @@ function buildUser(overrides: UserOverrides = {}): User {
     status: overrides.status ?? 'ACTIVE',
     createdAt: FROZEN_NOW,
     updatedAt: FROZEN_NOW,
-  } as User;
+    phone: null,
+    phoneVerifiedAt: null,
+  } as EmailUser;
 }
 
-export function seedAdmin(overrides: UserOverrides = {}): User {
+export function seedAdmin(overrides: UserOverrides = {}): EmailUser {
   return buildUser({
     id: overrides.id ?? 'admin_seed_1',
     email: overrides.email ?? 'admin@test.local',
@@ -61,7 +66,7 @@ export function seedAdmin(overrides: UserOverrides = {}): User {
   });
 }
 
-export function seedSuperadmin(overrides: UserOverrides = {}): User {
+export function seedSuperadmin(overrides: UserOverrides = {}): EmailUser {
   return buildUser({
     id: overrides.id ?? 'superadmin_seed_1',
     email: overrides.email ?? 'superadmin@test.local',
@@ -74,14 +79,14 @@ export function seedSuperadmin(overrides: UserOverrides = {}): User {
  * Returns two SUPERADMINs so the demotable one can be safely demoted to
  * ADMIN without violating CF-09 (last-SUPERADMIN guard).
  */
-export function seedDemotableSuperadmin(): { keeper: User; demotable: User } {
+export function seedDemotableSuperadmin(): { keeper: EmailUser; demotable: EmailUser } {
   return {
     keeper: seedSuperadmin({ id: 'superadmin_keeper', email: 'keeper@test.local' }),
     demotable: seedSuperadmin({ id: 'superadmin_demotable', email: 'demotable@test.local' }),
   };
 }
 
-export function seedSuspendedUser(overrides: UserOverrides = {}): User {
+export function seedSuspendedUser(overrides: UserOverrides = {}): EmailUser {
   return buildUser({
     id: overrides.id ?? 'suspended_seed_1',
     email: overrides.email ?? 'suspended@test.local',
