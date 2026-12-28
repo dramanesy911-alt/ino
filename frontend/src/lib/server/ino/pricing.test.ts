@@ -1,19 +1,30 @@
 import { describe, expect, it } from 'vitest';
-import { ridePrice } from './pricing';
+import { DEFAULT_PRICING, ridePrice } from './pricing';
 
 describe('ridePrice', () => {
-  it('charges 110 FCFA per km, rounded to the nearest 50', () => {
-    expect(ridePrice(8000)).toBe(900); // 880
-    expect(ridePrice(10000)).toBe(1100);
+  it.each([
+    [1, 550],
+    [3, 950],
+    [5, 1350],
+    [10, 2200],
+    [13, 2700],
+    [15, 3050],
+    [20, 3900],
+  ])('charges %i km at %i FCFA', (km, price) => {
+    expect(ridePrice(km * 1000)).toBe(price);
   });
 
-  it('never goes below 500 FCFA', () => {
-    expect(ridePrice(0)).toBe(500);
-    expect(ridePrice(2000)).toBe(500);
+  it('never goes below the first kilometre price', () => {
+    expect(ridePrice(0)).toBe(550);
+    expect(ridePrice(400)).toBe(550);
+  });
+
+  it('rounds intermediate distances to the nearest 50', () => {
+    expect(ridePrice(8000)).toBe(1850); // 1860
   });
 
   it('uses the settings chosen by the admin', () => {
-    expect(ridePrice(8000, { pricePerKm: 150, minimumPrice: 500 })).toBe(1200);
+    expect(ridePrice(8000, { ...DEFAULT_PRICING, longDistancePricePerKm: 200 })).toBe(1950);
   });
 
   it('rejects invalid distances', () => {

@@ -481,8 +481,10 @@ model RiderPayment {
 // Single row (id = "default") so the admin can change prices without a deploy.
 model InoSettings {
   id                  String   @id @default("default")
-  pricePerKm          Int      @default(110)
-  minimumPrice        Int      @default(500)
+  minimumPrice           Int   @default(550)
+  pricePerKm             Int   @default(200)
+  longDistanceKm         Int   @default(5)
+  longDistancePricePerKm Int   @default(170)
   commissionPercent   Int      @default(12)
   subscriptionPrice   Int      @default(1000)
   maxDebt             Int      @default(5000)
