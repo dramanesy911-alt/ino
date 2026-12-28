@@ -16,7 +16,7 @@ const Body = z.object({ step: z.enum(['picked-up', 'delivered']) });
 
 export async function POST(req: NextRequest, { params }: Params): Promise<NextResponse> {
   return handle(req, async () => {
-    const riderId = await requireRider(req);
+    const riderId = await requireRider(req, { anyStatus: true });
     if (riderId instanceof NextResponse) return riderId;
     const parsed = Body.safeParse(await req.json().catch(() => null));
     if (!parsed.success) return apiError(400, 'VALIDATION_FAILED', 'Étape invalide.');

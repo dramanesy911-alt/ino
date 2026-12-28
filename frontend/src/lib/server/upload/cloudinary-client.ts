@@ -88,6 +88,7 @@ export async function uploadBuffer(
   publicId: string,
   body: Buffer,
   contentType: string,
+  { isPrivate = false }: { isPrivate?: boolean } = {},
 ): Promise<UploadResult> {
   configureOnce();
 
@@ -99,6 +100,8 @@ export async function uploadBuffer(
     resource_type: 'auto',
   };
   if (_preset) options.upload_preset = _preset;
+  // Private files have no public URL: read them with `privateDownloadUrl`.
+  if (isPrivate) options.type = 'authenticated';
   // Surface the validated MIME so transformations/CDN behave sensibly.
   if (contentType) options.metadata = `mime=${contentType}`;
 
@@ -116,6 +119,15 @@ export async function uploadBuffer(
     secureUrl: res.secure_url,
     bytes: typeof res.bytes === 'number' ? res.bytes : body.length,
   };
+}
+
+/** Signed link to a private image, valid for a few minutes. */
+export function privateDownloadUrl(publicId: string, format: string): string {
+  configureOnce();
+  return cloudinary.utils.private_download_url(publicId, format, {
+    type: 'authenticated',
+    expires_at: Math.floor(Date.now() / 1000) + 5 * 60,
+  });
 }
 
 /**

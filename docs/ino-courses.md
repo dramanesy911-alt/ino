@@ -21,3 +21,14 @@ Toutes les requêtes sont connectées (voir `ino-mobile-auth.md`).
 - Après 1 min 30 sans réponse, on passe au suivant **quand l'application du client interroge la
   course**. L'application doit le faire toutes les quelques secondes pendant la recherche.
 - Distance et durée sont simulées (`lib/server/ino/distance.ts`) : ligne droite x 1,3, à 20 km/h.
+
+## Inscription d'un motard
+
+1. Il s'inscrit avec son **numéro de téléphone**.
+2. `POST /api/mobile/rider/profile` : `{ fullName, plateNumber }`.
+3. `POST /api/mobile/rider/documents` (formulaire `kind` + `file`) : `license`, `plate`,
+   `insurance`, et `identity` (facultatif). JPEG, PNG ou WebP, 4 Mo maximum.
+4. L'administrateur valide : `GET /api/admin/riders`, `GET /api/admin/riders/:id` (liens valables
+   5 minutes), puis `PATCH` avec `APPROVED` ou `REJECTED`.
+
+Les photos sont privées dans Cloudinary. Remplacer un document renvoie le motard en validation.

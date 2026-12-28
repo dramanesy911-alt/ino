@@ -13,15 +13,21 @@ export async function requireUser(req: NextRequest): Promise<string | NextRespon
   return auth instanceof NextResponse ? auth : auth.user.sub;
 }
 
-/** Signed in and approved as a rider. */
-export async function requireRider(req: NextRequest): Promise<string | NextResponse> {
+/**
+ * Signed in and approved as a rider. `anyStatus` is for finishing a ride: a
+ * rider sent back to review mid-ride must still be able to deliver the parcel.
+ */
+export async function requireRider(
+  req: NextRequest,
+  { anyStatus = false }: { anyStatus?: boolean } = {},
+): Promise<string | NextResponse> {
   const userId = await requireUser(req);
   if (userId instanceof NextResponse) return userId;
   const rider = await prisma.riderProfile.findUnique({
     where: { userId },
     select: { id: true, status: true },
   });
-  if (rider?.status !== 'APPROVED') {
+  if (!rider || (!anyStatus && rider.status !== 'APPROVED')) {
     return apiError(403, 'RIDER_NOT_APPROVED', "Votre compte motard n'est pas validé.");
   }
   return rider.id;
