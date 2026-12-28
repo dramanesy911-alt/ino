@@ -15,7 +15,13 @@
 - Le jeton d'accès dure 15 minutes, le jeton de renouvellement 7 jours. L'application doit les
   garder dans le stockage sécurisé du téléphone.
 
-## SMS
+## SMS (Orange Sénégal)
 
-Aucun fournisseur SMS n'est branché. En développement, le code s'affiche dans la console du
-serveur. En production, la demande de code répond `503 SMS_NOT_CONFIGURED`.
+1. Créer un compte sur developer.orange.com, ajouter une application et l'API « SMS Senegal ».
+2. Acheter un forfait SMS avec une carte SIM Orange.
+3. Renseigner dans les réglages du serveur : `ORANGE_SMS_CLIENT_ID` et
+   `ORANGE_SMS_CLIENT_SECRET`. `ORANGE_SMS_SENDER_NAME` (par exemple `INO`) seulement après son
+   approbation par Orange.
+
+Sans clés, le code s'affiche dans la console du serveur en développement. En production, la
+demande de code répond `503 SMS_NOT_CONFIGURED`.

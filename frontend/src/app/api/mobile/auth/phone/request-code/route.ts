@@ -9,6 +9,7 @@ import { normalizePhone } from '@/lib/server/ino/phone';
 import { issuePhoneCode } from '@/lib/server/ino/phone-code';
 import { isSmsAvailable, sendSms } from '@/lib/server/ino/sms';
 import { createEmailLimiter } from '@/lib/server/middleware/rate-limit-by-email';
+import { log } from '@/lib/server/observability/log';
 import { prisma } from '@/lib/server/prisma';
 import { redis } from '@/lib/server/redis';
 
@@ -50,7 +51,12 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
     if (limited) return limited;
 
     const code = await issuePhoneCode(prisma, phone);
-    await sendSms(phone, `Votre code INO est ${code}. Il expire dans 10 minutes.`);
+    try {
+      await sendSms(phone, `Votre code INO est ${code}. Il expire dans 10 minutes.`);
+    } catch (err) {
+      log.error('sms send failed', { err: err instanceof Error ? err.message : String(err) });
+      return apiError(502, 'SMS_FAILED', "Le SMS n'a pas pu être envoyé, réessayez.");
+    }
     return NextResponse.json({ ok: true });
   });
 }
