@@ -39,3 +39,6 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
     );
   });
 }
+
+// Vercel Cron calls with GET.
+export const GET = POST;
