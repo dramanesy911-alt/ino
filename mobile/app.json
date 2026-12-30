@@ -1,0 +1,10 @@
+{
+  "expo": {
+    "name": "INO",
+    "slug": "ino",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "plugins": ["expo-secure-store"]
+  }
+}
