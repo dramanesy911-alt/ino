@@ -14,7 +14,14 @@ export interface Session {
   user: User;
 }
 
+export interface Quote {
+  distanceMeters: number;
+  durationSeconds: number;
+  price: number;
+}
+
 const MESSAGES: Record<string, string> = {
+  OUT_OF_ZONE: 'INO est disponible à Dakar pour le moment.',
   INVALID_PHONE: 'Numéro invalide. Exemple : 77 123 45 67',
   SMS_NOT_CONFIGURED: "L'envoi de SMS n'est pas encore activé. Connectez-vous par e-mail.",
   SMS_FAILED: "Le SMS n'est pas parti. Réessayez.",
@@ -39,13 +46,17 @@ export class ApiError extends Error {
   }
 }
 
-async function post<T>(path: string, body: unknown): Promise<T> {
+async function post<T>(path: string, body: unknown, accessToken?: string): Promise<T> {
   let res: Response;
   try {
     res = await fetch(API_URL + path, {
       method: 'POST',
       // No cookies in the app: the server only needs the CSRF header to be present.
-      headers: { 'content-type': 'application/json', 'x-csrf-token': 'mobile' },
+      headers: {
+        'content-type': 'application/json',
+        'x-csrf-token': 'mobile',
+        ...(accessToken ? { authorization: `Bearer ${accessToken}` } : {}),
+      },
       body: JSON.stringify(body),
     });
   } catch {
@@ -68,3 +79,15 @@ export const loginWithEmail = (email: string, password: string) =>
 
 export const refresh = (refreshToken: string) =>
   post<Session>('/api/mobile/auth/refresh', { refreshToken });
+
+type Point = { lat: number; lng: number };
+
+export const fetchQuote = (accessToken: string, pickup: Point, dropoff: Point) =>
+  post<Quote>(
+    '/api/mobile/rides/quote',
+    {
+      pickup: { lat: pickup.lat, lng: pickup.lng },
+      dropoff: { lat: dropoff.lat, lng: dropoff.lng },
+    },
+    accessToken,
+  );

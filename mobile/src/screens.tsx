@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Image, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
-import { loginWithEmail, requestCode, verifyCode, type Session, type User } from './api';
+import { loginWithEmail, requestCode, verifyCode, type Session } from './api';
 import { Button, COLORS, Field } from './ui';
 
 const logo = require('../assets/logo.png');
@@ -125,18 +125,6 @@ export function EmailLogin({ onDone, onBack }: FormProps) {
   );
 }
 
-export function Home({ user, onLogout }: { user: User; onLogout: () => void }) {
-  return (
-    <ScrollView contentContainerStyle={styles.page}>
-      <Image source={logo} style={styles.logo} resizeMode="contain" accessibilityLabel="INO" />
-      <Text style={styles.title}>Bienvenue sur INO</Text>
-      <Text style={styles.text}>{user.name ?? user.phone ?? user.email}</Text>
-      <Text style={styles.text}>La commande d’une course arrive à la prochaine étape.</Text>
-      <Button label="Se déconnecter" onPress={onLogout} secondary />
-    </ScrollView>
-  );
-}
-
 const styles = StyleSheet.create({
   page: {
     flexGrow: 1,
@@ -149,7 +137,6 @@ const styles = StyleSheet.create({
   },
   logo: { width: 120, height: 56 },
   title: { fontSize: 28, fontWeight: '700', color: COLORS.navy, textAlign: 'center' },
-  text: { fontSize: 17, color: COLORS.navy, textAlign: 'center' },
   middle: { flexGrow: 1, alignItems: 'center', justifyContent: 'center' },
   circle: { backgroundColor: COLORS.orangeSoft, alignItems: 'center', justifyContent: 'center' },
   error: { alignSelf: 'stretch', color: COLORS.error, fontSize: 16 },
