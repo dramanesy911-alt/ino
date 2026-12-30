@@ -4,14 +4,24 @@ const fs = require('fs');
 const path = require('path');
 
 const root = path.join(__dirname, '..');
-const files = ['ui.tsx', 'api.ts', 'storage.ts', 'places.ts', 'screens.tsx', 'quote.tsx']
+const files = [
+  'ui.tsx',
+  'api.ts',
+  'storage.ts',
+  'places.ts',
+  'screens.tsx',
+  'quote.tsx',
+  'order.tsx',
+  'ride.tsx',
+  'client.tsx',
+]
   .map((f) => `src/${f}`)
   .concat('App.tsx');
 const assets = 'https://raw.githubusercontent.com/dramanesy911-alt/ino/main/mobile/assets/';
 
 const header = `import { useEffect, useRef, useState } from 'react';
 import {
-  ActivityIndicator, BackHandler, Image, Pressable, ScrollView, StatusBar,
+  ActivityIndicator, BackHandler, Image, Linking, Pressable, ScrollView, StatusBar,
   StyleSheet, Text, TextInput, View, useWindowDimensions,
 } from 'react-native';
 import * as SecureStore from 'expo-secure-store';

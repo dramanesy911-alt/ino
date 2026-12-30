@@ -1,7 +1,8 @@
 // Home of a signed-in client: pick two districts, see distance, time and price.
 import { useState } from 'react';
 import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import type { Quote, User } from './api';
+import { fetchQuote, type Quote, type User } from './api';
+import type { WithToken } from './client';
 import { PLACES, type Place } from './places';
 import { Button, COLORS } from './ui';
 
@@ -41,11 +42,12 @@ function PlacePicker({ label, value, onChange }: PickerProps) {
 
 interface HomeProps {
   user: User;
-  getQuote: (pickup: Place, dropoff: Place) => Promise<Quote>;
+  withToken: WithToken;
+  onOrder: (pickup: Place, dropoff: Place, quote: Quote) => void;
   onLogout: () => void;
 }
 
-export function Home({ user, getQuote, onLogout }: HomeProps) {
+export function Home({ user, withToken, onOrder, onLogout }: HomeProps) {
   const [pickup, setPickup] = useState<Place | null>(null);
   const [dropoff, setDropoff] = useState<Place | null>(null);
   const [quote, setQuote] = useState<Quote | null>(null);
@@ -65,7 +67,7 @@ export function Home({ user, getQuote, onLogout }: HomeProps) {
     setBusy(true);
     setError('');
     try {
-      setQuote(await getQuote(pickup, dropoff));
+      setQuote(await withToken((token) => fetchQuote(token, pickup, dropoff)));
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Une erreur est survenue.');
     } finally {
@@ -97,7 +99,11 @@ export function Home({ user, getQuote, onLogout }: HomeProps) {
           </Text>
         </View>
       )}
-      <Button label="Voir le prix" busy={busy} onPress={() => void calculate()} />
+      {quote && pickup && dropoff ? (
+        <Button label="Commander" onPress={() => onOrder(pickup, dropoff, quote)} />
+      ) : (
+        <Button label="Voir le prix" busy={busy} onPress={() => void calculate()} />
+      )}
       <Button label="Se déconnecter" onPress={onLogout} secondary />
     </ScrollView>
   );

@@ -14,6 +14,27 @@ export interface Session {
   user: User;
 }
 
+export type RideStatus = 'SEARCHING' | 'ACCEPTED' | 'PICKED_UP' | 'DELIVERED' | 'CANCELLED';
+
+export interface Ride {
+  id: string;
+  status: RideStatus;
+  price: number;
+  pickupAddress: string;
+  dropoffAddress: string;
+  rider?: { plateNumber: string; user: { name: string | null; phone: string | null } } | null;
+}
+
+export interface NewRide {
+  direction: 'SEND' | 'RECEIVE';
+  pickup: { lat: number; lng: number };
+  dropoff: { lat: number; lng: number };
+  pickupAddress: string;
+  dropoffAddress: string;
+  contactPhone: string;
+  parcelType: string;
+}
+
 export interface Quote {
   distanceMeters: number;
   durationSeconds: number;
@@ -21,6 +42,8 @@ export interface Quote {
 }
 
 const MESSAGES: Record<string, string> = {
+  TOO_MANY_OPEN_RIDES: 'Vous avez déjà 3 courses en cours.',
+  CANNOT_CANCEL: 'Cette course ne peut plus être annulée.',
   OUT_OF_ZONE: 'INO est disponible à Dakar pour le moment.',
   INVALID_PHONE: 'Numéro invalide. Exemple : 77 123 45 67',
   SMS_NOT_CONFIGURED: "L'envoi de SMS n'est pas encore activé. Connectez-vous par e-mail.",
@@ -46,18 +69,18 @@ export class ApiError extends Error {
   }
 }
 
-async function post<T>(path: string, body: unknown, accessToken?: string): Promise<T> {
+async function request<T>(path: string, body?: unknown, accessToken?: string): Promise<T> {
   let res: Response;
   try {
     res = await fetch(API_URL + path, {
-      method: 'POST',
+      method: body === undefined ? 'GET' : 'POST',
       // No cookies in the app: the server only needs the CSRF header to be present.
       headers: {
         'content-type': 'application/json',
         'x-csrf-token': 'mobile',
         ...(accessToken ? { authorization: `Bearer ${accessToken}` } : {}),
       },
-      body: JSON.stringify(body),
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     });
   } catch {
     // Never retried: a repeated POST could do the same thing twice.
@@ -69,21 +92,21 @@ async function post<T>(path: string, body: unknown, accessToken?: string): Promi
 }
 
 export const requestCode = (phone: string) =>
-  post<{ ok: true }>('/api/mobile/auth/phone/request-code', { phone });
+  request<{ ok: true }>('/api/mobile/auth/phone/request-code', { phone });
 
 export const verifyCode = (phone: string, code: string) =>
-  post<Session>('/api/mobile/auth/phone/verify', { phone, code });
+  request<Session>('/api/mobile/auth/phone/verify', { phone, code });
 
 export const loginWithEmail = (email: string, password: string) =>
-  post<Session>('/api/mobile/auth/login', { email, password });
+  request<Session>('/api/mobile/auth/login', { email, password });
 
 export const refresh = (refreshToken: string) =>
-  post<Session>('/api/mobile/auth/refresh', { refreshToken });
+  request<Session>('/api/mobile/auth/refresh', { refreshToken });
 
 type Point = { lat: number; lng: number };
 
 export const fetchQuote = (accessToken: string, pickup: Point, dropoff: Point) =>
-  post<Quote>(
+  request<Quote>(
     '/api/mobile/rides/quote',
     {
       pickup: { lat: pickup.lat, lng: pickup.lng },
@@ -91,3 +114,15 @@ export const fetchQuote = (accessToken: string, pickup: Point, dropoff: Point) =
     },
     accessToken,
   );
+
+export const createRide = (accessToken: string, ride: NewRide) =>
+  request<{ ride: Ride }>('/api/mobile/rides', ride, accessToken);
+
+export const fetchRides = (accessToken: string) =>
+  request<{ rides: Ride[] }>('/api/mobile/rides', undefined, accessToken);
+
+export const fetchRide = (accessToken: string, id: string) =>
+  request<{ ride: Ride }>(`/api/mobile/rides/${id}`, undefined, accessToken);
+
+export const cancelRide = (accessToken: string, id: string) =>
+  request<{ ok: true }>(`/api/mobile/rides/${id}/cancel`, {}, accessToken);

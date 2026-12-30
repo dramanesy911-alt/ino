@@ -1,8 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, BackHandler, StatusBar, View } from 'react-native';
-import { ApiError, fetchQuote, refresh, type Session, type User } from './src/api';
-import type { Place } from './src/places';
-import { Home } from './src/quote';
+import { ApiError, refresh, type Session, type User } from './src/api';
+import { ClientHome, type WithToken } from './src/client';
 import { EmailLogin, PhoneLogin, Welcome } from './src/screens';
 import { clearToken, readToken, saveToken } from './src/storage';
 import { COLORS } from './src/ui';
@@ -29,11 +28,12 @@ export default function App() {
   }
 
   // The access token lasts 15 minutes: on 401, renew it once and ask again.
-  async function getQuote(pickup: Place, dropoff: Place) {
+  // Repeating is safe here: a 401 means the server did nothing.
+  const withToken: WithToken = async (call) => {
     const current = session.current;
     if (!current) throw new Error('Reconnectez-vous.');
     try {
-      return await fetchQuote(current.accessToken, pickup, dropoff);
+      return await call(current.accessToken);
     } catch (err) {
       if (!(err instanceof ApiError) || err.status !== 401) throw err;
     }
@@ -43,8 +43,8 @@ export default function App() {
       if (err instanceof ApiError && err.status === 401) logout();
       throw err;
     }
-    return fetchQuote(session.current!.accessToken, pickup, dropoff);
-  }
+    return call(session.current!.accessToken);
+  };
 
   // Reopens the last session.
   useEffect(() => {
@@ -78,7 +78,7 @@ export default function App() {
     <View style={{ flex: 1, backgroundColor: COLORS.white }}>
       <StatusBar barStyle="dark-content" />
       {user ? (
-        <Home user={user} getQuote={getQuote} onLogout={logout} />
+        <ClientHome user={user} withToken={withToken} onLogout={logout} />
       ) : screen === 'loading' ? (
         <ActivityIndicator style={{ flex: 1 }} size="large" color={COLORS.orange} />
       ) : screen === 'phone' ? (
