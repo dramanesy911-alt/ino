@@ -1,6 +1,7 @@
 // Creates the first SUPERADMIN at deploy time, so no terminal is needed: set
-// ADMIN_EMAIL and ADMIN_PASSWORD in the host's settings. Does nothing once a
-// SUPERADMIN exists; remove the two settings afterwards.
+// ADMIN_EMAIL and ADMIN_PASSWORD in the host's settings. If that SUPERADMIN
+// already exists, its password is replaced (forgotten password). Remove the two
+// settings afterwards.
 import { pathToFileURL } from 'node:url';
 import { PrismaClient } from '@prisma/client';
 import bcrypt from 'bcryptjs';
@@ -11,15 +12,35 @@ const MIN_PASSWORD_LENGTH = 12;
 export async function bootstrapAdmin(
   prisma: PrismaClient,
   env: Record<string, string | undefined>,
-): Promise<'SKIPPED' | 'CREATED'> {
+): Promise<'SKIPPED' | 'CREATED' | 'RESET'> {
   const email = env.ADMIN_EMAIL?.trim().toLowerCase();
   const password = env.ADMIN_PASSWORD;
   if (!email || !password) return 'SKIPPED';
-  if (await prisma.user.findFirst({ where: { role: 'SUPERADMIN' }, select: { id: true } })) {
+  if (password !== password.trim() || /^ADMIN_PASSWORD\s*=/.test(password)) {
+    throw new Error('ADMIN_PASSWORD has a space or "ADMIN_PASSWORD=" around the password itself');
+  }
+  const existing = await prisma.user.findUnique({
+    where: { email },
+    select: { role: true, passwordHash: true },
+  });
+  const isThisAdmin = existing?.role === 'SUPERADMIN';
+  // Another SUPERADMIN already runs the back-office: change nothing.
+  if (
+    !isThisAdmin &&
+    (await prisma.user.findFirst({ where: { role: 'SUPERADMIN' }, select: { id: true } }))
+  ) {
     return 'SKIPPED';
   }
   if (password.length < MIN_PASSWORD_LENGTH) {
     throw new Error(`ADMIN_PASSWORD must have at least ${MIN_PASSWORD_LENGTH} characters`);
+  }
+  // Same password on a later deploy: keep the sessions open.
+  if (
+    isThisAdmin &&
+    existing.passwordHash &&
+    (await bcrypt.compare(password, existing.passwordHash))
+  ) {
+    return 'SKIPPED';
   }
 
   // Overwrites the password of an existing account with this email, so someone
@@ -38,13 +59,13 @@ export async function bootstrapAdmin(
     });
     await logAdminAction(tx, {
       actorId: user.id,
-      action: 'BOOTSTRAP_SUPERADMIN',
+      action: isThisAdmin ? 'RESET_SUPERADMIN_PASSWORD' : 'BOOTSTRAP_SUPERADMIN',
       targetType: 'User',
       targetId: user.id,
       metadata: { via: 'deploy' },
     });
   });
-  return 'CREATED';
+  return isThisAdmin ? 'RESET' : 'CREATED';
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
