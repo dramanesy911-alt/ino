@@ -5,7 +5,7 @@
   "scripts": {
     "dev": "next dev --port 3000 --turbopack",
     "build": "next build",
-    "vercel-build": "if [ \"$VERCEL_ENV\" = production ]; then prisma migrate deploy && tsx scripts/bootstrap-admin.ts; fi && next build",
+    "vercel-build": "if [ \"$VERCEL_ENV\" = production ]; then tsx scripts/check-db-env.ts && prisma migrate deploy && tsx scripts/bootstrap-admin.ts; fi && next build",
     "start": "next start",
     "test": "vitest run",
     "test:integration": "echo 'Phase 1: deferred to Phase 4 — see CONTEXT.md D-26' && exit 0",
